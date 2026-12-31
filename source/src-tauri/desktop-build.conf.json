@@ -1,0 +1,6 @@
+{
+  "build": {
+    "frontendDist": ".desktop-frontend",
+    "beforeBuildCommand": "node scripts/prepare-android.mjs --desktop"
+  }
+}

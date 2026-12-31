@@ -37,4 +37,10 @@ Windows 安装包使用应用内更新签名，未提供 Windows Authenticode �
 
 如需反馈，请在 [Issues](https://github.com/Thep4x/Saltlog/issues) 描述平台、应用版本、复现步骤和错误提示。请勿上传存档、账号、密码、同步地址或含个人内容的截图。
 
-本仓库用于分发应用和使用说明。请选择 Releases 中的安装包，GitHub 自动生成的源码压缩包仅包含本仓库的公开文档。
+## 源码
+
+[查看应用源码和测试](./source) · [下载当前主分支源码](https://github.com/Thep4x/Saltlog/archive/refs/heads/main.zip)
+
+开发时请进入 source 目录，安装 Node.js、Rust 和对应平台的 Tauri 依赖后运行 npm ci。运行 npm test 可执行前端和存储测试，界面测试需要 Edge 或 Chromium。Windows 用 npm run build -- --bundles nsis 构建，Android 调试包用 npm run android:debug 构建。自行编译不包含官方签名私钥。
+
+首发 v1.0.0 的标签早于源码公开，请从上面的主分支链接获取源码。普通用户直接下载页面顶部的安装包即可。

@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script src="appearance.js"></script>
+  <title>Saltlog</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- 侧边栏 -->
+    <aside class="sidebar" aria-label="导航与存档" data-i18n-aria="sidebar.aria">
+      <div class="sidebar-top">
+        <div class="sidebar-head">
+          <div class="brand-wrap">
+            <header class="brand">
+              <h1>Saltlog</h1>
+            </header>
+            <div class="brand-meta">
+              <p class="brand-clock"><span class="dot" aria-hidden="true"></span><span id="sidebarClock"></span></p>
+            </div>
+          </div>
+          <button type="button" class="mobile-settings-btn" id="mobileSettingsBtn" aria-haspopup="dialog" aria-controls="settingsDialog" aria-label="打开设置" data-i18n-aria="sidebar.openSettings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+        </div>
+
+        <nav class="nav-group" aria-label="视图快捷导航" data-i18n-aria="sidebar.viewsAria">
+          <p class="nav-heading" data-i18n="sidebar.viewsHeading">视图</p>
+          <button type="button" class="nav-item is-on" data-nav="entry">
+            <span data-i18n="nav.entry">状态录入</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="week">
+            <span data-i18n="nav.week">周走势</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="month">
+            <span data-i18n="nav.month">月走势</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="year">
+            <span data-i18n="nav.year">年走势</span>
+          </button>
+        </nav>
+
+        <section class="ledger" id="archiveOverview" aria-label="存档概览" data-i18n-aria="sidebar.overviewAria">
+          <p class="nav-heading" data-i18n="sidebar.overviewHeading">概览</p>
+          <dl class="ledger-list">
+            <div><dt data-i18n="stat.today">今日记录</dt><dd id="statToday">0 条</dd></div>
+            <div><dt data-i18n="stat.composite">今日指数</dt><dd id="statComposite" class="is-empty">–</dd></div>
+            <div><dt data-i18n="stat.total">累计记录</dt><dd id="statTotal">0 条</dd></div>
+            <div><dt data-i18n="stat.days">记录天数</dt><dd id="statDays">0 天</dd></div>
+            <div><dt data-i18n="stat.since">始于</dt><dd id="statSince" class="is-empty">–</dd></div>
+            <div><dt data-i18n="stat.latest">最近记录</dt><dd id="statLatest" class="is-empty">–</dd></div>
+          </dl>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <p class="brand-date" id="dateline"></p>
+        <div class="sidebar-bottom" id="archivePanel">
+          <section class="archive-group" aria-label="同步与设置" data-i18n-aria="sidebar.dataAria">
+            <p class="nav-heading" data-i18n="sidebar.dataHeading">数据</p>
+            <div class="sync-summary" id="sidebarSyncSummary" hidden>
+              <span id="sidebarSyncText" data-i18n="sync.unconfigured">未配置</span>
+              <button type="button" class="side-sync-btn" id="sidebarSyncBtn" disabled data-i18n="sync.syncNow">立即同步</button>
+            </div>
+            <div class="archive-actions">
+              <button type="button" class="side-btn" id="settingsBtn" aria-haspopup="dialog" aria-controls="settingsDialog" title="打开设置" data-i18n-title="sidebar.settingsTitle">
+                <span class="side-btn-main">
+                  <span data-i18n="sidebar.settings">设置</span>
+                </span>
+              </button>
+            </div>
+          </section>
+          <p class="wordmark">Saltlog <span aria-hidden="true">·</span> <em>v1.0.0</em></p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 主内容 -->
+    <main class="main">
+      <div class="page">
+        <!-- 录入与今日快照 -->
+        <section class="section home-section" id="entrySection" aria-label="今日状态" data-i18n-aria="entry.sectionAria">
+          <details id="entryPanel" class="entry-panel" open>
+            <summary class="section-head">
+              <h2 id="entryTitle" data-i18n="entry.title">状态录入</h2>
+              <span class="entry-fold-trigger" id="entryFoldTrigger">
+                <span class="meta entry-time"><span class="mono" id="clock"></span></span>
+                <svg class="ico fold-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </span>
+            </summary>
+            <form id="entryForm" autocomplete="off">
+              <div id="scales"></div>
+              <div id="customEntry" class="custom-entry" hidden>
+                <div id="customQuestions"></div>
+                <button type="button" id="manageCustomStatus" class="link" data-i18n="custom.manage" aria-haspopup="dialog" aria-controls="customManager">添加 / 管理自定义状态</button>
+              </div>
+              <div class="entry-foot">
+                <span class="feedback" id="feedback" role="status"></span>
+                <div class="entry-day-bar" id="entryDayBar">
+                  <div class="overall-seg entry-day-seg" id="entryDayOptions" role="group" data-i18n-aria="entry.dayAria">
+                    <button type="button" class="overall-opt" data-day-offset="0" aria-pressed="true" tabindex="0" data-i18n="entry.dayToday">今天</button>
+                    <button type="button" class="overall-opt" data-day-offset="1" aria-pressed="false" tabindex="-1" data-i18n="entry.dayYesterday">昨天</button>
+                    <button type="button" class="overall-opt" data-day-offset="2" aria-pressed="false" tabindex="-1" data-i18n="entry.dayTwoAgo">前天</button>
+                    <button type="button" class="overall-opt entry-day-more" id="entryDayMoreBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="entryDayMenu" aria-pressed="false" tabindex="-1" data-i18n-aria="entry.dayMore" data-i18n-title="entry.dayMore">
+                      <span class="entry-day-more-text" id="entryDayMoreText" hidden></span>
+                      <svg class="entry-day-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>
+                    </button>
+                  </div>
+                  <div class="period-menu entry-day-menu" id="entryDayMenu" tabindex="-1" role="menu" data-i18n-aria="entry.dayMore" hidden></div>
+                </div>
+                <button type="submit" class="btn-primary" data-i18n="entry.submit" disabled>提交</button>
+              </div>
+            </form>
+          </details>
+          <div id="todayPanel" class="today-panel">
+          <div class="sub-head">
+            <h3 data-i18n="snapshot.title">今日状态快照</h3>
+            <span class="meta" data-i18n="snapshot.meta">近 14 日波动与 7 日基线</span>
+          </div>
+          <div id="snapshotPanel" class="snapshot-panel"></div>
+
+          <div class="sub-head">
+            <h3 data-i18n="log.todayTitle">今日明细</h3>
+            <span class="meta" id="todayCount"></span>
+          </div>
+          <div class="table-wrap"><table class="log" id="logTable">
+            <thead id="logHead"></thead>
+            <tbody id="logBody"></tbody>
+          </table></div>
+          <p class="empty" id="logEmpty" data-i18n="log.empty">今日尚无记录</p>
+          </div>
+        </section>
+
+        <!-- 走势分析 -->
+        <section class="section" id="trendSection" aria-labelledby="trendTitle" hidden>
+          <header class="trend-header">
+            <div class="section-head">
+              <h2 id="trendTitle" data-i18n="trend.title">走势分析</h2>
+              <nav class="tabs" id="tabs" aria-label="走势周期" data-i18n-aria="trend.tabsAria">
+                <button type="button" class="tab" data-view="week" data-i18n="trend.tabWeek">周</button>
+                <button type="button" class="tab" data-view="month" data-i18n="trend.tabMonth">月</button>
+                <button type="button" class="tab" data-view="year" data-i18n="trend.tabYear">年</button>
+              </nav>
+            </div>
+            <div class="period">
+              <div class="period-nav">
+                <button type="button" class="step" id="prevBtn" aria-label="上一期" title="上一期（←）" data-i18n-aria="trend.prev" data-i18n-title="trend.prevTitle">
+                  <svg class="step-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>
+                </button>
+                <button type="button" class="step" id="nextBtn" aria-label="下一期" title="下一期（→）" data-i18n-aria="trend.next" data-i18n-title="trend.nextTitle">
+                  <svg class="step-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>
+                </button>
+              </div>
+              <details class="period-picker" id="periodPicker">
+                <summary id="periodLabel" class="period-label" title="选择历史周期" data-i18n-title="trend.pickPeriod"></summary>
+                <div class="period-menu" id="periodMenu" tabindex="-1" aria-label="历史周期" data-i18n-aria="trend.historyAria"></div>
+              </details>
+              <div class="period-tail">
+                <button type="button" class="current-btn" id="currentBtn" aria-label="返回当前周期（T）" title="返回当前周期（T）" data-i18n-aria="trend.currentTitle" data-i18n-title="trend.currentTitle"><span aria-hidden="true">↶</span> <span class="current-label"></span></button>
+                <span class="period-count" id="periodCount"><span class="period-count-full"></span><span class="period-count-short" aria-hidden="true"></span></span>
+                <button type="button" class="copy-trend-btn" id="copyTrendBtn" aria-label="复制状态摘要" title="复制状态摘要" data-i18n-aria="trend.copy" data-i18n-title="trend.copy" disabled>
+                  <svg class="copy-ico ico-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>
+                  <svg class="copy-ico ico-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4 6.5 11.7 13 4.8"/></svg>
+                  <svg class="copy-ico ico-err" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8"/></svg>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <div id="trendModules">
+            <section class="composite-figure" data-trend-module="composite" aria-label="状态指数" data-i18n-aria="trend.compositeTitle">
+              <div class="figure-head">
+                <div class="composite-title">
+                  <h3 data-i18n="trend.compositeTitle">状态指数</h3>
+                </div>
+                <dl class="chart-stats" id="compositeStats"></dl>
+              </div>
+              <div id="compositePlot"></div>
+            </section>
+
+            <div class="overview" data-trend-module="overview">
+              <section class="figure">
+                <div class="figure-head"><h3 data-i18n="trend.freqTitle">记录频次</h3><span id="coverage"></span></div>
+                <div id="frequency"></div>
+              </section>
+              <section class="figure">
+                <div class="figure-head dist-head">
+                  <h3 data-i18n="trend.distTitle">评分分布</h3>
+                  <div class="overall-seg dist-mode" id="distMode" role="group" aria-label="评分分布显示形式" data-i18n-aria="trend.distMode" data-value="ring">
+                    <button type="button" class="overall-opt" data-value="ring" aria-pressed="true" aria-label="单项圆环" title="单项圆环" data-i18n-aria="trend.distModeRing" data-i18n-title="trend.distModeRing" tabindex="0">
+                      <svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.1 3.5A5 5 0 1 1 3.9 10.9M3 7.6A5 5 0 0 1 6.7 3.2"/></svg>
+                    </button>
+                    <button type="button" class="overall-opt" data-value="all" aria-pressed="false" aria-label="六项指标概览" title="六项指标概览" data-i18n-aria="trend.distAll" data-i18n-title="trend.distAll" tabindex="-1">
+                      <svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h5M10 4h3.5M2.5 8h7.5M12.5 8h1M2.5 12h3.5M8.5 12h5"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div id="distribution">
+                  <div class="overall-scoring dist-metrics" id="distMetric" role="group" aria-label="选择评分指标" data-i18n-aria="trend.distMetric" data-value="mental"></div>
+                  <div class="dist-reading">
+                    <div class="dist-dial">
+                      <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <circle class="dist-base" cx="60" cy="60" r="48"/>
+                        <g class="dist-sectors"></g>
+                      </svg>
+                      <div class="dist-center"><strong></strong><span class="dist-center-sub" data-i18n="trend.mean">均值</span></div>
+                    </div>
+                    <div class="dist-legend"></div>
+                  </div>
+                  <div class="dist-overview" hidden></div>
+                  <details class="dist-fold dist-history" hidden>
+                    <summary data-i18n="trend.distWeeks">近四周分布</summary>
+                    <div class="dist-weeks"></div>
+                  </details>
+                </div>
+              </section>
+            </div>
+
+            <section class="comparison" data-trend-module="comparison">
+              <div class="compare-head">
+                <div class="compare-title-row">
+                  <h3 data-i18n="trend.compareTitle">指标对照走势</h3>
+                  <div class="compare-controls" id="compareControls" role="group" data-i18n-aria="trend.compareTitle"></div>
+                </div>
+                <div class="compare-meta">
+                  <span class="corr-badge" id="compareCorr" hidden></span>
+                </div>
+              </div>
+              <div id="comparisonPlot"></div>
+            </section>
+
+            <section data-trend-module="detail" aria-labelledby="trendDetailTitle">
+              <div class="detail-head">
+                <h3 id="trendDetailTitle" data-i18n="trend.detailTitle">详细走势</h3>
+                <div class="overall-seg trend-seg-type" id="trendChartType" role="group" aria-label="图表形式" data-i18n-aria="trend.overallChartType" data-value="line">
+                  <button type="button" class="overall-opt" data-value="stripe" aria-pressed="false" aria-label="条纹图" title="条纹图" data-i18n-aria="trend.overallStripe" data-i18n-title="trend.overallStripe" tabindex="-1" hidden>
+                    <svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1"/><path d="M6 2.5v11M10 2.5v11"/></svg>
+                  </button>
+                  <button type="button" class="overall-opt" data-value="heatmap" aria-pressed="false" aria-label="日历热力图" title="日历热力图" data-i18n-aria="trend.overallHeatmap" data-i18n-title="trend.overallHeatmap" tabindex="-1" hidden>
+                    <svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1"/><path d="M6 2.5v11M10 2.5v11M2 6.2h12M2 9.8h12"/></svg>
+                  </button>
+                  <button type="button" class="overall-opt" data-value="line" aria-pressed="true" aria-label="折线图" title="折线图" data-i18n-aria="trend.overallLine" data-i18n-title="trend.overallLine" tabindex="0">
+                    <svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5 6 7.5 9.5 10 14 4.5"/></svg>
+                  </button>
+                  <button type="button" class="overall-opt" data-value="bar" aria-pressed="false" aria-label="柱状图" title="柱状图" data-i18n-aria="trend.overallBar" data-i18n-title="trend.overallBar" tabindex="-1">
+                    <svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 13V8.5M8 13V4M12.5 13V6.5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <section class="overall-figure" id="overallFigure" aria-labelledby="overallTitle">
+                <header class="overall-head">
+                  <div class="overall-title">
+                    <h4 id="overallTitle" data-i18n="trend.overallTitle">总体</h4>
+                    <button type="button" class="overall-guide-toggle" id="overallGuideToggle" aria-expanded="false" aria-controls="overallGuide" data-i18n-aria="trend.overallGuide" data-i18n-title="trend.overallGuide">
+                      <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5C7.5 3.2 4.8 3.1 2 3.8v11.5c2.8-.7 5.5-.6 8 1.2 2.5-1.8 5.2-1.9 8-1.2V3.8c-2.8-.7-5.5-.6-8 1.2Zm0 0v11.5"/></svg>
+                    </button>
+                  </div>
+                  <dl class="chart-stats" id="overallStats" hidden></dl>
+                </header>
+                <div id="overallGuide" class="overall-guide" hidden>
+                  <p data-i18n="trend.overallGuideIntro"></p>
+                  <dl>
+                    <div><dt data-i18n="trend.overallEqual"></dt><dd data-i18n="trend.guideEqual"></dd></div>
+                    <div><dt data-i18n="trend.overallWellbeing"></dt><dd data-i18n="trend.guideWellbeing"></dd></div>
+                    <div><dt data-i18n="trend.overallOutput"></dt><dd data-i18n="trend.guideOutput"></dd></div>
+                    <div><dt data-i18n="trend.overallRhythm"></dt><dd data-i18n="trend.guideRhythm"></dd></div>
+                    <div><dt data-i18n="trend.overallBaseline"></dt><dd data-i18n="trend.guideBaseline"></dd></div>
+                    <div><dt data-i18n="trend.overallStability"></dt><dd data-i18n="trend.guideStability"></dd></div>
+                  </dl>
+                </div>
+                <div class="overall-toolbar">
+                  <div class="overall-scoring" id="overallScoring" role="group" aria-label="评分方式" data-i18n-aria="trend.overallScoring" data-value="equal">
+                    <button type="button" class="overall-opt" data-value="equal" aria-pressed="true" tabindex="0" data-i18n="trend.overallEqual">综合</button>
+                    <button type="button" class="overall-opt" data-value="wellbeing" aria-pressed="false" tabindex="-1" data-i18n="trend.overallWellbeing">身心</button>
+                    <button type="button" class="overall-opt" data-value="output" aria-pressed="false" tabindex="-1" data-i18n="trend.overallOutput">产出</button>
+                    <button type="button" class="overall-opt" data-value="rhythm" aria-pressed="false" tabindex="-1" data-i18n="trend.overallRhythm">劳逸</button>
+                    <button type="button" class="overall-opt" data-value="baseline" aria-pressed="false" tabindex="-1" data-i18n="trend.overallBaseline">基线</button>
+                    <button type="button" class="overall-opt" data-value="stability" aria-pressed="false" tabindex="-1" data-i18n="trend.overallStability">稳定</button>
+                  </div>
+                </div>
+                <div id="overallPlot"></div>
+              </section>
+              <div id="charts"></div>
+            </section>
+          </div>
+
+          <section id="customTrend" class="custom-trend" aria-labelledby="customTrendTitle" hidden>
+            <div class="custom-head"><h3 id="customTrendTitle" data-i18n="custom.title">自定义状态</h3>
+              <div id="customPicker"></div>
+              <div class="custom-tools">
+                <button type="button" id="editCustom" class="link" data-i18n="custom.edit" aria-haspopup="dialog">编辑</button>
+                <button type="button" id="archiveCustom" class="link" data-i18n="custom.archive" aria-haspopup="dialog">归档</button>
+              </div>
+            </div>
+            <div id="customResults"></div>
+            <section id="customCross" class="custom-cross custom-cross-pair" aria-labelledby="customCrossTitle" hidden>
+              <div class="custom-cross-head">
+                <h4 id="customCrossTitle" data-i18n="custom.crossCustom">交叉对照自定义项</h4>
+                <div id="customCrossPicker"></div>
+              </div>
+              <div id="customCrossBody"></div>
+            </section>
+            <details class="dist-fold" id="customOverview" hidden>
+              <summary data-i18n="custom.overview"></summary>
+              <div class="dist-list"></div>
+            </details>
+          </section>
+          <details class="period-records" id="periodRecords" hidden>
+            <summary class="period-records-head">
+              <span id="periodRecordsTitle">本期记录明细</span>
+              <span class="meta" id="periodRecordsMeta"></span>
+            </summary>
+            <nav id="periodPages" class="record-pages" hidden>
+              <button type="button" data-step="-1" data-i18n="trend.distPrevPage"></button>
+              <span class="meta" aria-live="polite"></span>
+              <button type="button" data-step="1" data-i18n="trend.distNextPage"></button>
+            </nav>
+            <div class="table-wrap"><table class="log period-log">
+              <thead id="periodLogHead"></thead>
+              <tbody id="periodLogBody"></tbody>
+            </table></div>
+          </details>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="tooltip" id="tooltip" hidden></div>
+  <div class="record-notice" id="recordNotice" role="status"></div>
+  <dialog id="ratingDialog" class="rating-dialog" aria-labelledby="ratingTitle" aria-describedby="ratingMeta">
+    <header>
+      <div><h3 id="ratingTitle"></h3><div class="meta" id="ratingMeta"></div></div>
+      <button type="button" class="settings-close" data-i18n-aria="settings.close" autofocus>×</button>
+    </header>
+    <ol class="rating-entries"></ol>
+    <nav class="rating-pages" hidden>
+      <button type="button" data-step="-1" data-i18n="trend.distPrevPage">上一页</button>
+      <span class="meta" aria-live="polite"></span>
+      <button type="button" data-step="1" data-i18n="trend.distNextPage">下一页</button>
+    </nav>
+  </dialog>
+  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
+    <div class="settings-panel">
+      <header class="settings-head">
+        <div>
+          <h2 id="settingsTitle" data-i18n="settings.title">设置</h2>
+          <p class="settings-date"><span id="settingsDate"></span> · Saltlog v1.0.0</p>
+        </div>
+        <button type="button" class="settings-close" id="settingsCloseBtn" aria-label="关闭设置" title="关闭" data-i18n-aria="settings.closeAria" data-i18n-title="settings.close"><span aria-hidden="true">×</span></button>
+      </header>
+      <div class="settings-body">
+        <section class="settings-block settings-single" aria-labelledby="appearanceHeading">
+          <div class="settings-block-head">
+            <h3 id="appearanceHeading" data-i18n="settings.appearance">外观</h3>
+            <div class="theme-options" role="group" aria-label="主题" data-i18n-aria="settings.themeAria">
+              <button type="button" data-theme-choice="dark" aria-label="月光暗色" title="月光暗色" data-i18n-aria="theme.dark" data-i18n-title="theme.dark"></button>
+              <button type="button" data-theme-choice="light" aria-label="暖纸浅色" title="暖纸浅色" data-i18n-aria="theme.light" data-i18n-title="theme.light"></button>
+              <button type="button" data-theme-choice="business" aria-label="蓝白商务" title="蓝白商务" data-i18n-aria="theme.business" data-i18n-title="theme.business"></button>
+              <button type="button" data-theme-choice="pinkblue" aria-label="粉蓝配色" title="粉蓝配色" data-i18n-aria="theme.pinkblue" data-i18n-title="theme.pinkblue"></button>
+              <button type="button" data-theme-choice="system" aria-label="跟随系统" title="跟随系统" data-i18n-aria="theme.system" data-i18n-title="theme.system"></button>
+            </div>
+          </div>
+          <p class="feedback settings-feedback" id="preferencesStatus" role="status"></p>
+        </section>
+        <section class="settings-block settings-single" aria-labelledby="languageHeading">
+          <div class="settings-block-head">
+            <h3 id="languageHeading" data-i18n="settings.language">语言</h3>
+            <div class="lang-switch" role="group" aria-label="语言" data-i18n-aria="settings.language">
+              <button type="button" class="lang-opt" data-lang-choice="zh" aria-pressed="true">中文</button>
+              <button type="button" class="lang-opt" data-lang-choice="en" aria-pressed="false">English</button>
+              <button type="button" class="lang-opt" data-lang-choice="ja" aria-pressed="false">日本語</button>
+            </div>
+          </div>
+        </section>
+        <section class="settings-block settings-single" aria-labelledby="soundHeading">
+          <div class="settings-block-head">
+            <h3 id="soundHeading" data-i18n="settings.sound">音效</h3>
+            <label class="switch-toggle">
+              <input type="checkbox" id="soundToggle" role="switch" checked aria-labelledby="soundHeading">
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+        </section>
+        <section class="settings-block settings-single" aria-labelledby="customHeading">
+          <div class="settings-block-head"><h3 id="customHeading" data-i18n="custom.title">自定义状态</h3>
+            <div class="custom-settings">
+              <button type="button" id="manageCustomSettings" class="side-sync-btn" data-i18n="custom.manageShort" aria-haspopup="dialog" aria-controls="customManager">添加 / 管理</button>
+              <label class="switch-toggle">
+                <input type="checkbox" id="customToggle" role="switch" checked aria-labelledby="customHeading">
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+        <section class="settings-block settings-single" aria-labelledby="trendModulesHeading">
+          <div class="settings-block-head">
+            <h3 id="trendModulesHeading" data-i18n="settings.trendModules">自定义组件</h3>
+            <button type="button" class="side-sync-btn" id="trendModulesBtn" aria-haspopup="dialog" aria-controls="trendModulesDialog" data-i18n="settings.reorderModules">调整顺序</button>
+          </div>
+        </section>
+        <section class="settings-block settings-single swipe-settings" aria-labelledby="swipeHeading">
+          <div class="settings-block-head">
+            <h3 id="swipeHeading" data-i18n="settings.swipe">页面滑动</h3>
+            <label class="switch-toggle">
+              <input type="checkbox" id="swipeToggle" role="switch" checked aria-label="左右滑动切换视图" data-i18n-aria="settings.swipeLabel">
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+        </section>
+        <section class="settings-block settings-single" id="windowSettings" hidden aria-labelledby="windowHeading">
+          <div class="settings-block-head">
+            <h3 id="windowHeading" data-i18n="settings.window">窗口</h3>
+            <button type="button" class="side-sync-btn" id="resetWindowBtn" data-i18n="settings.resetWindow">恢复默认窗口大小</button>
+          </div>
+          <p class="feedback settings-feedback" id="windowStatus" role="status"></p>
+        </section>
+        <section class="settings-block" id="syncSection" hidden aria-labelledby="syncHeading">
+          <h3 id="syncHeading">
+            <button type="button" class="sync-fold" id="syncFoldBtn" aria-expanded="true" aria-controls="syncContent">
+              <span data-i18n="sync.heading">云端同步</span>
+              <span class="meta" id="syncStateLabel" data-i18n="sync.unconfigured">未配置</span>
+              <svg class="fold-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            </button>
+          </h3>
+          <div id="syncContent" class="sync-content">
+            <form id="syncForm" class="sync-form">
+              <label><span data-i18n="sync.server">服务器地址</span><input name="server" type="url" required autocomplete="off" placeholder="https://dav.jianguoyun.com/dav/"></label>
+              <label><span data-i18n="sync.folder">目录</span><input name="folder" required value="Saltlog" autocomplete="off"></label>
+              <label><span data-i18n="sync.account">账号</span><input name="account" required autocapitalize="none" autocomplete="off"></label>
+              <label><span data-i18n="sync.password">应用密码</span><span class="secret-field"><input name="password" type="password" autocomplete="off"><button type="button" data-reveal="password" aria-label="显示应用密码" data-i18n="sync.show" data-i18n-aria="sync.showPassword">显示</button></span></label>
+              <label><span data-i18n="sync.passphrase">加密口令</span><span class="secret-field"><input name="passphrase" type="password" autocomplete="off"><button type="button" data-reveal="passphrase" aria-label="显示加密口令" data-i18n="sync.show" data-i18n-aria="sync.showPassphrase">显示</button></span></label>
+              <label class="auto-sync"><input type="checkbox" name="auto" checked><span data-i18n="sync.auto">自动同步</span></label>
+              <div class="sync-actions"><button type="submit" data-i18n="sync.saveTest">保存并测试</button><button type="button" id="syncNow" hidden data-i18n="sync.syncNow">立即同步</button></div>
+            </form>
+            <div id="syncManage" hidden>
+              <p id="lastSync" class="meta"></p>
+              <div class="sync-actions"><button id="syncDevices" type="button" data-i18n="sync.devices">云端设备</button><button id="rotateKey" type="button" data-i18n="sync.rotateKey">更换口令</button><button id="disconnectSync" type="button" data-i18n="sync.disconnect">断开同步</button></div>
+              <ul id="deviceList"></ul>
+            </div>
+          </div>
+          <p id="syncMessage" class="archive-status" role="status"></p>
+        </section>
+
+        <section class="settings-block" aria-labelledby="dataHeading">
+          <div class="settings-block-head">
+            <h3 id="dataHeading" data-i18n="data.heading">数据与备份</h3>
+          </div>
+          <dl class="settings-stats">
+            <div><dt data-i18n="stat.today">今日记录</dt><dd data-stat="today">0 条</dd></div>
+            <div><dt data-i18n="stat.composite">今日指数</dt><dd data-stat="composite" class="is-empty">–</dd></div>
+            <div><dt data-i18n="stat.total">累计记录</dt><dd data-stat="total">0 条</dd></div>
+            <div><dt data-i18n="stat.days">记录天数</dt><dd data-stat="days">0 天</dd></div>
+            <div><dt data-i18n="stat.since">始于</dt><dd data-stat="since" class="is-empty">–</dd></div>
+            <div><dt data-i18n="stat.latest">最近记录</dt><dd data-stat="latest" class="is-empty">–</dd></div>
+          </dl>
+          <div class="settings-actions">
+            <button type="button" class="side-btn" id="openDirBtn" title="在资源管理器中打开存档文件夹" data-i18n-title="data.openDirTitle">
+              <span class="side-btn-main">
+                <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h4.2l1.4 1.5h7.4v7.5h-13z"/></svg>
+                <span data-i18n="data.openDir">打开存档位置</span>
+              </span>
+              <svg class="side-ext" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5l-8 8"/></svg>
+            </button>
+            <button type="button" class="side-btn" id="exportBtn" title="导出全部记录为 JSON 文件" data-i18n-title="data.exportTitle">
+              <span class="side-btn-main">
+                <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path id="exportIcon" d="M8 2.5v7.5M5 5.5L8 2.5l3 3M2.5 11.5v2h11v-2"/></svg>
+                <span data-i18n="data.export">导出备份</span>
+              </span>
+            </button>
+            <button type="button" class="side-btn" id="secureExportBtn" hidden>
+              <span class="side-btn-main">
+                <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#exportIcon"/></svg>
+                <span data-i18n="privacy.export"></span>
+              </span>
+            </button>
+            <button type="button" class="side-btn" id="importBtn" title="从 JSON 文件导入并合并记录" data-i18n-title="data.importTitle">
+              <span class="side-btn-main">
+                <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 7l3 3 3-3M2.5 11.5v2h11v-2"/></svg>
+                <span data-i18n="data.import">导入数据</span>
+              </span>
+            </button>
+            <button type="button" class="side-btn" id="deleteAllBtn" aria-haspopup="dialog" aria-controls="deleteAllDialog" disabled hidden>
+              <span class="side-btn-main">
+                <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M6 4V2h4v2M4 4l.5 10h7L12 4M6.5 7v4M9.5 7v4"/></svg>
+                <span data-i18n="data.deleteAll">删除全部数据</span>
+              </span>
+            </button>
+            <input type="file" id="importInput" accept="application/json" hidden>
+          </div>
+          <p class="archive-status" id="archiveStatus" role="status"></p>
+        </section>
+
+        <section class="settings-block settings-meta-block" aria-labelledby="securityHeading">
+          <h3 id="securityHeading" data-i18n="data.securityHeading">存储与安全</h3>
+          <p class="storage-note" id="storageNote"></p>
+          <button type="button" class="side-btn" id="startupLockBtn" hidden></button>
+        </section>
+        <section class="settings-block settings-meta-block" id="updateSection" aria-labelledby="updateHeading" hidden>
+          <div class="settings-block-head">
+            <h3 id="updateHeading" data-i18n="update.heading">应用更新</h3>
+            <button type="button" class="side-sync-btn" id="updateCheck" data-i18n="update.check">检查更新</button>
+          </div>
+          <div class="settings-block-head">
+            <span id="updateAutoLabel" data-i18n="update.auto">启动时检查 GitHub 更新（每天一次）</span>
+            <label class="switch-toggle">
+              <input type="checkbox" id="updateAuto" role="switch" aria-labelledby="updateAutoLabel">
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <p id="updateStatus" class="storage-note" role="status" hidden></p>
+          <div class="settings-actions">
+            <button type="button" class="side-btn" id="updateAction" hidden></button>
+            <button type="button" class="side-btn" id="updateReleases">
+              <span data-i18n="update.notes">查看 GitHub 发布说明</span>
+              <svg class="side-ext" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5l-8 8"/></svg>
+            </button>
+          </div>
+        </section>
+        <section class="settings-block keyboard-settings" aria-labelledby="keyboardHeading">
+          <h3 id="keyboardHeading" data-i18n="kb.heading">快捷键</h3>
+          <dl>
+            <div><dt><kbd>N</kbd> · <kbd>W</kbd> · <kbd>M</kbd> · <kbd>Y</kbd></dt><dd data-i18n="kb.views">切换录入与走势</dd></div>
+            <div><dt><kbd>←</kbd> · <kbd>→</kbd></dt><dd data-i18n="kb.prevNext">上期与下期</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd data-i18n="kb.current">返回本期</dd></div>
+            <div><dt><kbd>Ctrl+Enter</kbd></dt><dd data-i18n="kb.submit">提交记录</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="trendModulesDialog" class="module-dialog" aria-labelledby="trendModulesTitle">
+    <h2 id="trendModulesTitle" data-i18n="settings.trendModules">自定义组件</h2>
+    <ol class="module-order" id="trendModuleList"></ol>
+    <div class="dialog-actions">
+      <button type="button" id="resetTrendModulesBtn" data-i18n="settings.resetModules">恢复默认顺序</button>
+      <button type="button" id="closeTrendModulesBtn" data-i18n="settings.close" autofocus>关闭</button>
+    </div>
+  </dialog>
+  <dialog id="customManager" class="custom-dialog" aria-labelledby="customManagerTitle">
+    <h3 id="customManagerTitle" data-i18n="custom.manage">添加 / 管理自定义状态</h3>
+    <p id="customManagerEmpty" class="meta" data-i18n="custom.empty"></p>
+    <ul id="customManagerList" class="custom-manager-list"></ul>
+    <div class="dialog-actions">
+      <button type="button" id="closeCustomManager" data-i18n="settings.close">关闭</button>
+      <button type="button" id="addCustomStatus" data-i18n="custom.add" autofocus>添加自定义状态</button>
+    </div>
+  </dialog>
+  <dialog id="customDialog" class="custom-dialog" aria-labelledby="customDialogTitle">
+    <form id="customForm" autocomplete="off">
+      <h3 id="customDialogTitle" data-i18n="custom.add">添加自定义状态</h3>
+      <label><span data-i18n="custom.question">问题</span><input id="customTitle" required autofocus></label>
+      <div id="customTemplateField" class="custom-field"><span data-i18n="custom.template">记录类型与预设</span><div id="customTemplate"></div></div>
+      <div class="custom-tools" role="group" data-i18n-aria="custom.color">
+        <button type="button" id="customContrast" class="link" data-i18n="custom.contrast">套用对比色</button>
+        <button type="button" id="customShades" class="link" data-i18n="custom.shades">套用明暗色阶</button>
+      </div>
+      <div id="customOptions"></div>
+      <div class="custom-tools"><button type="button" id="customMore" class="link" data-i18n="custom.more">添加选项</button>
+        <button type="button" id="customLess" class="link" data-i18n="custom.less">移除末项</button></div>
+      <div role="status" class="feedback" id="customError"></div>
+      <div class="dialog-actions"><button type="button" id="customCancel" data-i18n="dialog.cancel">取消</button>
+        <button type="submit" id="customSave" data-i18n="custom.create">创建</button></div>
+    </form>
+  </dialog>
+  <dialog id="customDeleteDialog" aria-labelledby="customDeleteTitle">
+    <form id="customDeleteForm">
+      <h3 id="customDeleteTitle" data-i18n="custom.delete">彻底删除</h3>
+      <p><strong id="customDeleteName"></strong><br><span data-i18n="custom.deleteNote">此问题及历次答案将从存档和同步设备中删除，原有六项记录会保留。</span></p>
+      <div role="status" class="feedback" id="customDeleteError"></div>
+      <div class="dialog-actions">
+        <button type="button" id="customDeleteCancel" data-i18n="dialog.cancel" autofocus>取消</button>
+        <button type="submit" class="delete-confirm" data-i18n="custom.delete">彻底删除</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="customArchiveDialog" aria-labelledby="customArchiveTitle">
+    <form id="customArchiveForm"><h3 id="customArchiveTitle"></h3>
+      <p><strong id="customArchiveName"></strong><br><span id="customArchiveNote"></span></p>
+      <div role="status" class="feedback is-error" id="customArchiveError"></div>
+      <div class="dialog-actions"><button type="button" id="customArchiveCancel" autofocus data-i18n="dialog.cancel">取消</button>
+        <button type="submit" value="archive" id="customArchiveConfirm"></button></div>
+    </form>
+  </dialog>
+  <dialog id="privacyDialog" aria-labelledby="privacyTitle" aria-describedby="privacyNote">
+    <form>
+      <h3 id="privacyTitle"></h3>
+      <p id="privacyNote"></p>
+      <label><span id="privacyLabel"></span><input type="password" autocomplete="off" required maxlength="256" id="privacyPassword"></label>
+      <label id="privacyRepeat"><span></span><input type="password" autocomplete="off" maxlength="256" id="privacyConfirmation"></label>
+      <p id="privacyError" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="privacyCancel"></button>
+        <button type="submit" id="privacyAccept"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="syncDecision" aria-labelledby="syncDecisionTitle">
+    <form method="dialog">
+      <h3 id="syncDecisionTitle"></h3><p id="syncDecisionText"></p>
+      <input id="newPassphrase" type="password" autocomplete="new-password" aria-label="新加密口令" data-i18n-aria="sync.newPassphraseAria" hidden>
+      <div class="dialog-actions"><button value="cancel" autofocus data-i18n="dialog.cancel">取消</button><button value="accept" data-i18n="dialog.confirm">确认</button></div>
+    </form>
+  </dialog>
+  <dialog id="recordDateDialog" class="custom-dialog" aria-labelledby="recordDateTitle">
+    <form id="recordDateForm">
+      <h3 id="recordDateTitle" data-i18n="log.changeDate"></h3>
+      <div class="meta"><span data-i18n="log.submitTime"></span> <time id="recordSubmitted" class="mono"></time></div>
+      <label><span data-i18n="log.entryDate"></span>
+        <input type="date" id="recordDate" min="1970-01-01" required autofocus>
+      </label>
+      <div role="status" class="feedback is-error" id="recordDateError"></div>
+      <div class="dialog-actions">
+        <button type="button" id="recordDateCancel" data-i18n="dialog.cancel"></button>
+        <button type="submit" id="recordDateSave" data-i18n="custom.save"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="deleteAllDialog" class="custom-dialog" aria-labelledby="deleteAllTitle" aria-describedby="deleteAllScope">
+    <form method="dialog">
+      <h3 id="deleteAllTitle" data-i18n="data.deleteAll">删除全部数据</h3>
+      <p id="deleteAllScope"></p>
+      <strong hidden></strong>
+      <label hidden>
+        <span data-i18n="data.deletePrompt"></span>
+        <input id="deleteAllInput" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      </label>
+      <div class="dialog-actions">
+        <button type="button" value="cancel" autofocus data-i18n="dialog.cancel">取消</button>
+        <button type="button" data-continue data-i18n="data.deleteContinue"></button>
+        <button type="submit" class="delete-confirm" value="erase" data-i18n="data.deleteAll" hidden disabled></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle">
+    <form method="dialog">
+      <h3 id="deleteTitle" data-i18n="dialog.deleteTitle">删除记录</h3>
+      <p id="deleteMessage"></p>
+      <div class="dialog-actions"><button value="cancel" autofocus data-i18n="dialog.cancel">取消</button><button value="delete" class="delete-confirm" data-i18n="dialog.delete">删除</button></div>
+    </form>
+  </dialog>
+  <script src="start.js"></script>
+</body>
+</html>

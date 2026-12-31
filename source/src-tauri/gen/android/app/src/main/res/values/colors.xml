@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper_bg_light">#FFFBFAF7</color>
+    <color name="paper_bg_dark">#FF3E424A</color>
+    <color name="paper_bg_business">#FFF7F9FC</color>
+    <color name="paper_bg_pinkblue">#FFFCF8FA</color>
+    <color name="paper_bg">@color/paper_bg_light</color>
+</resources>
