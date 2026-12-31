@@ -231,7 +231,7 @@ fn read_vault(d: &Dav, secret: &Secrets) -> Result<(Vault, Key, Option<String>),
     open_vault(d.get(VAULT)?, secret)
 }
 fn open_vault(r: Reply, secret: &Secrets) -> Result<(Vault, Key, Option<String>), String> {
-    if r.status == 404 {
+    if r.status == 404 || r.body == erase::EMPTY_VAULT {
         return Err("云端空间已不存在。请在设置中重新连接并确认创建".into());
     }
     let v: Vault = decode(&r.body)?;
@@ -436,7 +436,17 @@ fn save_sync_config_with(
     let r = d
         .request("GET", VAULT, &[], "")?
         .require(&[200, 404, 409])?;
-    let generation = if matches!(r.status, 404 | 409) {
+    let generation = if r.status == 200 && r.body == erase::EMPTY_VAULT {
+        if !create {
+            return Ok(json!({"needsCreate":true}));
+        }
+        let tag = strong(r.etag.as_deref()).ok_or(SPACE_CHANGED)?;
+        erase::check_erase_conditions(&d, tag)?;
+        let (v, _) = Vault::create(&secret.passphrase)?;
+        prepare_generation(&d, &v)?;
+        d.put(VAULT, &json_text(&v)?, ("If-Match", tag))?;
+        v.generation
+    } else if matches!(r.status, 404 | 409) {
         if !create {
             return Ok(json!({"needsCreate":true}));
         }

@@ -15,6 +15,7 @@ struct Remote {
     interrupt_delete: bool,
     ignore_create_only: bool,
     ignore_match: bool,
+    ignore_delete_match: bool,
     bare_etags: bool,
     put_etags: bool,
     not_modified: usize,
@@ -154,7 +155,10 @@ impl Server {
                             let current = r.files.get(path).map(|body| r.etag(body));
                             if current.is_none() {
                                 (404, String::new(), String::new())
-                            } else if if_match.is_some() && if_match != current {
+                            } else if !r.ignore_delete_match
+                                && if_match.is_some()
+                                && if_match != current
+                            {
                                 (412, String::new(), String::new())
                             } else {
                                 r.files.remove(path);
@@ -341,6 +345,62 @@ fn erase_cloud_clears_all_generations_and_prevents_offline_reupload() {
     server.file(VAULT, json_text(&new).unwrap());
     assert!(sync_phone().is_err());
     assert!(dav.devices(&space(&new)).unwrap().is_empty());
+}
+
+#[cfg(any(windows, target_os = "android"))]
+#[test]
+fn erase_with_unconditional_delete_scrubs_content_and_allows_confirmed_recreation() {
+    let server = Server::start();
+    server.remote.lock().unwrap().ignore_delete_match = true;
+    let dav = Dav::loopback(server.base.clone());
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let connect = |create| {
+        save_sync_config_with(
+            dir,
+            Input {
+                server: "https://dav.example.com".into(),
+                account: "account".into(),
+                folder: "test".into(),
+                password: "mock".into(),
+                passphrase: "testing-phrase".into(),
+                auto: false,
+            },
+            create,
+            None,
+            |_, _| Ok(Dav::loopback(server.base.clone())),
+        )
+    };
+    connect(true).unwrap();
+    let c = configured(dir).unwrap();
+    let secret = c.secrets().unwrap();
+    let (v, _, _) = read_vault(&dav, &secret).unwrap();
+    crate::archive::op_add(dir, record("offline", 2), None).unwrap();
+    synchronize_with(&dav, dir, &c, &secret, None, None).unwrap();
+    let revision = crate::archive::op_add(dir, record("local", 3), None)
+        .unwrap()
+        .revision;
+    let target = info(dir).unwrap()["deleteTarget"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let erase = || {
+        erase::delete_all(dir, "delete", &revision, Some(&target), |_, _| {
+            Ok(Dav::loopback(server.base.clone()))
+        })
+    };
+    erase().unwrap();
+    assert_eq!(server.requests("DELETE", ".sync.json"), 0);
+    assert_eq!(server.requests("DELETE", VAULT), 0);
+    assert_eq!(dav.get(VAULT).unwrap().body, erase::EMPTY_VAULT);
+    assert_eq!(Snapshot::load(dir).unwrap(), Snapshot::default());
+    assert!(read_vault(&dav, &secret).is_err());
+    assert_eq!(connect(false).unwrap()["needsCreate"], true);
+    connect(true).unwrap();
+    assert_ne!(
+        read_vault(&dav, &secret).unwrap().0.generation,
+        v.generation
+    );
 }
 
 #[cfg(any(windows, target_os = "android"))]

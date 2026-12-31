@@ -1,6 +1,7 @@
 [package]
+license = "MPL-2.0"
 name = "saltlog"
-version = "1.0.1"
+version = "1.0.2"
 description = "极简学术风格个人状态记录"
 authors = ["User"]
 edition = "2021"

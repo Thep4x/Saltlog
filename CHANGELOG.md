@@ -1,5 +1,10 @@
 # Saltlog 更新记录
 
+## 1.0.2
+
+- 修复部分 WebDAV 服务返回 DELETE 204 时无法删除全部数据的问题。若服务器忽略删除条件，应用会按版本覆盖快照和同步空间内容，仅留下空标记文件。重新创建同步空间请使用 v1.0.2 或更高版本。
+- [本版源码](https://github.com/Thep4x/Saltlog/tree/v1.0.2/source) · [MPL-2.0](https://github.com/Thep4x/Saltlog/blob/v1.0.2/LICENSE)
+
 ## 1.0.1
 
 - 修复部分 WebDAV 服务下删除全部数据时的兼容性问题，显示失败请求和状态码。

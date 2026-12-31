@@ -1,7 +1,8 @@
 {
   "name": "saltlog",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
+  "license": "MPL-2.0",
   "type": "module",
   "description": "Saltlog 个人状态记录与走势分析应用（Windows 和 Android）",
   "scripts": {
