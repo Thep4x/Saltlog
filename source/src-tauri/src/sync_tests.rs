@@ -13,6 +13,8 @@ struct Remote {
     lose_put: bool,
     interrupt_put: bool,
     interrupt_delete: bool,
+    ignore_create_only: bool,
+    ignore_match: bool,
     bare_etags: bool,
     put_etags: bool,
     not_modified: usize,
@@ -120,8 +122,10 @@ impl Server {
                                 Some(tag) => current.as_deref() == Some(tag),
                                 None => true,
                             };
-                            if !matches
-                                || (if_none_match.as_deref() == Some("*") && current.is_some())
+                            if (!matches && !r.ignore_match)
+                                || (!r.ignore_create_only
+                                    && if_none_match.as_deref() == Some("*")
+                                    && current.is_some())
                             {
                                 (412, String::new(), String::new())
                             } else {
@@ -315,6 +319,11 @@ fn erase_cloud_clears_all_generations_and_prevents_offline_reupload() {
     assert_eq!(Snapshot::load(dir).unwrap().records.len(), 1);
     assert!(dir.join(CONFIG).exists());
     server.remote.lock().unwrap().unauthorized = false;
+    server.remote.lock().unwrap().ignore_match = true;
+    assert!(erase(Some(&target)).err().unwrap().contains("PUT If-Match"));
+    assert_eq!(Snapshot::load(dir).unwrap().records.len(), 1);
+    server.remote.lock().unwrap().ignore_match = false;
+    server.remote.lock().unwrap().ignore_create_only = true;
     server.remote.lock().unwrap().interrupt_delete = true;
     assert!(erase(Some(&target)).is_err());
     assert_eq!(sync_phone().unwrap_err(), ERASING);

@@ -1,6 +1,6 @@
 [package]
 name = "saltlog"
-version = "1.0.0"
+version = "1.0.1"
 description = "极简学术风格个人状态记录"
 authors = ["User"]
 edition = "2021"

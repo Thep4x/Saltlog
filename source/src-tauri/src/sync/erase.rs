@@ -52,6 +52,35 @@ fn snapshots(d: &Dav, current: Option<&str>) -> Result<Vec<(String, String)>, St
     Ok(paths)
 }
 
+// Erasing an existing vault only needs If-Match. Use a real tag in the
+// server's own format against a different resource, including for DELETE.
+fn check_erase_conditions(d: &Dav, vault_tag: &str) -> Result<(), String> {
+    let path = format!(".saltlog-{}.tmp", crypto::random_id()?);
+    d.put(&path, "{}", ("If-None-Match", "*"))?;
+    let probe = || -> Result<(), String> {
+        let file = d.get(&path)?.require(&[200])?;
+        let tag = strong(file.etag.as_deref()).ok_or("服务器未提供强 ETag，无法安全删除")?;
+        if tag == vault_tag {
+            return Err("服务器未提供强 ETag，无法安全删除".into());
+        }
+        for (method, body) in [("PUT", "[]"), ("DELETE", "")] {
+            let reply = d.request(method, &path, &[("If-Match", vault_tag)], body)?;
+            if reply.status != 412 {
+                return Err(format!(
+                    "WebDAV {method} If-Match HTTP {} (≠ 412)",
+                    reply.status
+                ));
+            }
+        }
+        Ok(())
+    };
+    let result = probe();
+    let cleanup = d.request("DELETE", &path, &[], "");
+    result?;
+    cleanup?.require(&[200, 204])?;
+    Ok(())
+}
+
 // Keep unrelated WebDAV files and folders intact. Previous passphrases are unavailable,
 // so identify historical snapshots by their generation path and envelope device ID.
 fn erase_cloud(d: &Dav, secret: &Secrets, generation: Option<&str>) -> Result<(), String> {
@@ -88,7 +117,7 @@ fn erase_cloud(d: &Dav, secret: &Secrets, generation: Option<&str>) -> Result<()
     let fence = if vault.rotation.is_some() {
         tag.to_owned()
     } else {
-        check_conditions(d)?;
+        check_erase_conditions(d, tag)?;
         freeze_vault(d, &mut vault, tag, "delete".into())?
     };
     // On interruption the marker blocks re-uploads and allows a confirmed retry.

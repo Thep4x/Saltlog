@@ -2420,18 +2420,18 @@ html[data-update] #updateHeading::after { content: " · " attr(data-version); co
   transform: translateX(18px);
   background: var(--ink);
 }
-:is(#soundToggle, #customToggle) + .switch-track {
+:is(#soundToggle, #customToggle, #updateAuto) + .switch-track {
   border: 0;
   border-radius: var(--r-sm);
   background-color: var(--accent-soft);
 }
-:is(#soundToggle, #customToggle) + .switch-track::after {
+:is(#soundToggle, #customToggle, #updateAuto) + .switch-track::after {
   top: 3px;
   left: 3px;
   border-radius: 1px;
 }
-:is(#soundToggle, #customToggle):checked + .switch-track { background-color: var(--accent-mid); }
-:is(#soundToggle, #customToggle):checked + .switch-track::after { background: var(--fg); }
+:is(#soundToggle, #customToggle, #updateAuto):checked + .switch-track { background-color: var(--accent-mid); }
+:is(#soundToggle, #customToggle, #updateAuto):checked + .switch-track::after { background: var(--fg); }
 .switch-toggle input:focus-visible + .switch-track {
   outline: 1px solid var(--ink);
   outline-offset: 2px;

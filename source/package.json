@@ -1,6 +1,6 @@
 {
   "name": "saltlog",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Saltlog 个人状态记录与走势分析应用（Windows 和 Android）",
