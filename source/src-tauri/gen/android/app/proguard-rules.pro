@@ -23,3 +23,9 @@
 -keep class com.statelog.desktop.DeviceProtection {
     public static byte[] transform(byte[], boolean);
 }
+
+-keep class com.statelog.desktop.AppUpdater {
+    public static java.lang.String verifyApk(android.content.Context, java.lang.String, long, java.lang.String);
+    public static java.lang.String installApk(android.content.Context, java.lang.String, long, java.lang.String);
+    public static void cleanupStaleUpdates(android.content.Context);
+}

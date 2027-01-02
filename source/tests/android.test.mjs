@@ -70,3 +70,27 @@ test("双端打包资源保留相对路径、压缩 JS/CSS 并排除离线脚本
   await access(path.join(cargo, "cache"));
   assert.equal(await readFile(path.join(root, "src/app.file.js"), "utf8"), "offline");
 });
+
+test("Android 应用内更新声明安装权限、保留 R8 入口并强制校验包名与签名", async () => {
+  const read = file => readFile(new URL("../" + file, import.meta.url), "utf8");
+  const [manifest, proguard, updaterKt, mainActivityKt, verifyScript, publicSource] = await Promise.all([
+    "src-tauri/gen/android/app/src/main/AndroidManifest.xml",
+    "src-tauri/gen/android/app/proguard-rules.pro",
+    "src-tauri/gen/android/app/src/main/java/com/statelog/desktop/AppUpdater.kt",
+    "src-tauri/gen/android/app/src/main/java/com/statelog/desktop/MainActivity.kt",
+    "scripts/verify-android.mjs",
+    "scripts/public-source.txt"
+  ].map(read));
+  assert.ok(manifest.includes("android.permission.REQUEST_INSTALL_PACKAGES"));
+  assert.ok(proguard.includes("-keep class com.statelog.desktop.AppUpdater"));
+  assert.ok(proguard.includes("verifyApk(android.content.Context, java.lang.String, long, java.lang.String)"));
+  assert.ok(proguard.includes("installApk(android.content.Context, java.lang.String, long, java.lang.String)"));
+  assert.ok(proguard.includes("cleanupStaleUpdates(android.content.Context)"));
+  assert.ok(updaterKt.includes("archive.packageName != context.packageName"));
+  assert.ok(updaterKt.includes("setAppPackageName(context.packageName)"));
+  assert.ok(updaterKt.includes("canRequestPackageInstalls()"));
+  assert.ok(updaterKt.includes("deleteUpdateCache"));
+  assert.ok(mainActivityKt.includes("AppUpdater.handleInstallIntent(this, intent)"));
+  assert.ok(verifyScript.includes("Lcom/statelog/desktop/AppUpdater;"));
+  assert.ok(publicSource.includes("src-tauri/gen/android/app/src/main/java/com/statelog/desktop/AppUpdater.kt"));
+});

@@ -1,5 +1,5 @@
 import { DAY_MS } from "./config.js";
-import { MONTHS_EN, fmtPeriodWeekday, fmtRecordAgo, fmtRelativeWeekSubmit, fmtWeekday, isEn, isJa, t } from "./i18n.js";
+import { MONTHS_EN, fmtLastRecordedAt, fmtPeriodWeekday, fmtRecordAgo, fmtRelativeWeekSubmit, fmtWeekday, isEn, isJa, t } from "./i18n.js";
 
 export const pad = n => String(n).padStart(2, "0");
 export const padYear = y => String(y).padStart(4, "0");
@@ -104,6 +104,22 @@ export function formatPeriodRecordCols(record, view, period) {
     backfill: true,
     tipHead
   };
+}
+
+export function formatEntryLastRecord(timestamp, today = new Date()) {
+  if (timestamp == null) return "";
+  const record = new Date(timestamp);
+  const recordDay = Date.UTC(record.getFullYear(), record.getMonth(), record.getDate());
+  const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((todayDay - recordDay) / DAY_MS);
+  return fmtLastRecordedAt({
+    days,
+    year: record.getFullYear(),
+    month: record.getMonth(),
+    day: record.getDate(),
+    sameYear: record.getFullYear() === today.getFullYear(),
+    time: fmtTime(record)
+  });
 }
 
 export function formatLatestRecord(timestamp, today = new Date()) {

@@ -55,8 +55,8 @@ android {
         applicationId = "com.statelog.desktop"
         minSdk = 24
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1000002").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0.2")
+        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1001000").toInt()
+        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.1.0")
     }
     // Older worktrees may still contain the pre-rename library under src/main/jniLibs.
     packaging {

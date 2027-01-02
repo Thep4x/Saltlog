@@ -4057,10 +4057,11 @@ test("原生启动解锁、加密导出和恢复的密码不回填，错误密�
   await p.waitForFunction(() => window.didMerge);
 });
 
-test("双端仅在主动检查后提供更新，Windows 另行确认安装，Android 只打开 APK", async t => {
+test("双端仅在主动检查后提供应用内下载与安装更新，Android 支持权限引导与结果状态反馈", async t => {
   for (const mobile of [false, true]) {
     const p = await openApp(t, () => {
       window.calls = [];
+      window.installStep = 0;
       window.__TAURI__ = { core: { invoke: async (cmd, args) => {
         if (cmd === "load_ui_preferences") return { preferences: {} };
         if (cmd === "get_sync_config") return { configured: false };
@@ -4070,7 +4071,19 @@ test("双端仅在主动检查后提供更新，Windows 另行确认安装，And
           if (window.calls.length === 1) throw Error("offline");
           return "2.0.0";
         }
-        if (cmd.startsWith("download_") || cmd === "install_update") window.calls.push([cmd, args.version]);
+        if (cmd === "download_update") {
+          window.calls.push([cmd, args.version]);
+          if (window.forceMismatch) throw "mismatch";
+          return null;
+        }
+        if (cmd === "install_update") {
+          window.calls.push([cmd, args.version]);
+          if (innerWidth < 400) {
+            window.installStep++;
+            return window.installStep === 1 ? "permission" : "installing";
+          }
+          return "installing";
+        }
       } } };
     }, now, baseUrl, { viewport: mobile ? { width: 320, height: 640 } : { width: 1280, height: 720 } });
     await openSettings(p);
@@ -4079,16 +4092,86 @@ test("双端仅在主动检查后提供更新，Windows 另行确认安装，And
     assert.match(await p.locator("#updateStatus").innerText(), /失败/);
     assert.equal(await p.locator("#updateAction").isVisible(), false);
     await p.locator("#updateCheck").click();
+    assert.equal(await p.locator("#updateAction").innerText(), "下载更新");
     await p.locator("#updateAction").click();
-    const expected = ["check_update", "check_update", [mobile ? "download_apk" : "download_update", "2.0.0"]];
+    const expected = ["check_update", "check_update", ["download_update", "2.0.0"]];
     assert.deepEqual(await p.evaluate(() => window.calls), expected);
-    assert.match(await p.locator("#updateStatus").innerText(), mobile ? /APK/ : /签名已验证/);
-    if (!mobile) {
+    if (mobile) {
+      assert.match(await p.locator("#updateStatus").innerText(), /安装包与签名已验证/);
+      assert.equal(await p.locator("#updateAction").innerText(), "安装更新");
+      await p.locator("#updateAction").click();
+      assert.match(await p.locator("#updateStatus").innerText(), /安装未知应用/);
+      assert.equal(await p.locator("#updateAction").innerText(), "安装更新");
+      await p.locator("#updateAction").click();
+      assert.match(await p.locator("#updateStatus").innerText(), /已调起系统更新/);
+      assert.deepEqual(await p.evaluate(() => window.calls.slice(-2)), [["install_update", "2.0.0"], ["install_update", "2.0.0"]]);
+      await p.evaluate(() => window.dispatchEvent(new CustomEvent("saltlog-android-update", { detail: "cancelled" })));
+      assert.match(await p.locator("#updateStatus").innerText(), /已取消安装/);
+      assert.equal(await p.locator("#updateAction").innerText(), "安装更新");
+      await p.evaluate(() => window.dispatchEvent(new CustomEvent("saltlog-android-update", { detail: "storage" })));
+      assert.match(await p.locator("#updateStatus").innerText(), /存储空间不足/);
+      await p.evaluate(() => window.dispatchEvent(new CustomEvent("saltlog-android-update", { detail: "conflict" })));
+      assert.match(await p.locator("#updateStatus").innerText(), /不一致/);
+      assert.equal(await p.locator("#updateAction").innerText(), "下载更新");
+      await p.evaluate(() => { window.forceMismatch = true; });
+      await p.locator("#updateAction").click();
+      assert.match(await p.locator("#updateStatus").innerText(), /不一致/);
+    } else {
+      assert.match(await p.locator("#updateStatus").innerText(), /签名已验证/);
+      assert.equal(await p.locator("#updateAction").innerText(), "安装并重启");
       await p.locator("#updateAction").click();
       assert.deepEqual(await p.evaluate(() => window.calls.at(-1)), ["install_update", "2.0.0"]);
     }
     assert.ok(await p.locator("#settingsDialog").evaluate(d => d.scrollWidth <= d.clientWidth + 1));
   }
+});
+
+test("状态录入标题旁显示上次记录时间，随记录变动、跨日和三语更新且不误触折叠", async t => {
+  const clockNow = new Date("2026-03-02T14:30:00");
+  const p = await openApp(t, null, clockNow, baseUrl, { viewport: { width: 1280, height: 720 } });
+  // 空存档时隐藏
+  assert.equal(await p.locator("#entryLastRecord").isVisible(), false);
+
+  const p2 = await openApp(t, () => {
+    localStorage.setItem("saltlog", JSON.stringify({
+      version: 6,
+      records: [
+        { id: "r-prev", ts: +new Date("2026-02-28T21:15:00"), mental: 3, physical: 3, anxiety: 3, work: 3, study: 3, free: 3 },
+        { id: "r-yest", ts: +new Date("2026-03-01T08:45:00"), mental: 4, physical: 4, anxiety: 4, work: 4, study: 4, free: 4 }
+      ],
+      customStatuses: {},
+      deleted: {}
+    }));
+  }, clockNow, baseUrl, { viewport: { width: 360, height: 780 }, hasTouch: true });
+  assert.equal(await p2.locator("#entryLastRecord").innerText(), "昨日记录于 08:45");
+  // 点击上次记录时间不误触折叠
+  await p2.locator("#entryLastRecord").click();
+  assert.equal(await p2.locator("#entryPanel").evaluate(d => d.open), true);
+
+  // 提交今日记录后立即更新为今日
+  for (const key of ["mental", "physical", "anxiety", "work", "study", "free"]) {
+    await p2.locator(`.scale[data-key="${key}"] .opt[data-value="4"]`).click();
+  }
+  await p2.locator("#entryForm .btn-primary").click();
+  await p2.waitForFunction(() => document.querySelector("#entryLastRecord").textContent === "今日记录于 14:30");
+
+  // 切换三语且窄屏不溢出
+  for (const [lang, expected] of [["en", "Logged today at 14:30"], ["ja", "今日 14:30 に記録"], ["zh", "今日记录于 14:30"]]) {
+    await openSettings(p2);
+    await p2.locator(`[data-lang-choice="${lang}"]`).click();
+    await closeSettings(p2);
+    assert.equal(await p2.locator("#entryLastRecord").innerText(), expected);
+    assert.equal(await p2.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  }
+
+  // 删除今日记录后自动回退到昨日记录时间
+  await p2.locator("#logBody [data-del]").first().click();
+  await p2.locator("#deleteDialog .delete-confirm").click();
+  await p2.waitForFunction(() => document.querySelector("#entryLastRecord").textContent === "昨日记录于 08:45");
+
+  // 跨过午夜后昨日变为前日
+  await p2.clock.fastForward(10 * 60 * 60 * 1000);
+  await p2.waitForFunction(() => document.querySelector("#entryLastRecord").textContent === "前日记录于 08:45");
 });
 
 test("开启自动检查后启动只获取版本，24 小时内不重复请求，手动检查始终可用", async t => {

@@ -6,6 +6,11 @@ export function createUpdates({ store, preferences, setPreference, canInstall })
   const heading = get("updateHeading"), status = get("updateStatus");
   let version = "", message = "", verified = false, busy = false;
 
+  function errorMessageKey(error) {
+    const raw = typeof error === "string" ? error : error?.message;
+    return raw === "mismatch" ? "packageMismatch" : "failed";
+  }
+
   function refreshI18n() {
     if (!store.isNative) return;
     document.documentElement.toggleAttribute("data-update", Boolean(version));
@@ -15,7 +20,10 @@ export function createUpdates({ store, preferences, setPreference, canInstall })
     status.textContent = message ? t("update." + message) : "";
     action.hidden = !version;
     action.disabled = busy;
-    action.textContent = t("update." + (store.isAndroid ? "apk" : verified ? "install" : "download"));
+    const labelKey = verified
+      ? (store.isAndroid ? "installAndroid" : "install")
+      : "download";
+    action.textContent = t("update." + labelKey);
   }
 
   async function query(silent = false) {
@@ -46,23 +54,48 @@ export function createUpdates({ store, preferences, setPreference, canInstall })
       return;
     }
     busy = true;
-    message = verified ? "verified" : "downloading";
+    message = verified
+      ? (store.isAndroid ? "verifiedAndroid" : "verified")
+      : "downloading";
     refreshI18n();
     try {
       if (verified) {
-        await store.installUpdate(version);
+        const outcome = await store.installUpdate(version);
+        if (store.isAndroid) {
+          message = outcome === "permission" ? "needPermission" : "installingAndroid";
+        }
       } else {
         await store.downloadUpdate(version);
-        verified = !store.isAndroid;
-        message = verified ? "verified" : "opened";
+        verified = true;
+        message = store.isAndroid ? "verifiedAndroid" : "verified";
       }
-    } catch {
+    } catch (error) {
       verified = false;
-      message = "failed";
+      message = errorMessageKey(error);
     } finally {
       busy = false;
       refreshI18n();
     }
+  }
+
+  function handleAndroidUpdateEvent(event) {
+    if (!store.isAndroid || !version) return;
+    const detail = event?.detail;
+    if (detail === "cancelled") {
+      message = "cancelled";
+    } else if (detail === "storage") {
+      message = "storage";
+    } else if (detail === "conflict") {
+      verified = false;
+      message = "packageMismatch";
+    } else if (detail === "failed") {
+      verified = false;
+      message = "failed";
+    } else {
+      return;
+    }
+    busy = false;
+    refreshI18n();
   }
 
   function init(ready) {
@@ -79,6 +112,7 @@ export function createUpdates({ store, preferences, setPreference, canInstall })
       try { await store.openReleases(); }
       catch { message = "openFailed"; refreshI18n(); }
     };
+    window.addEventListener("saltlog-android-update", handleAndroidUpdateEvent);
     if (!ready || !auto.checked) return;
     let elapsed = Infinity;
     try { elapsed = Date.now() - Number(localStorage.getItem("saltlog-update-check")); } catch { /* optional */ }

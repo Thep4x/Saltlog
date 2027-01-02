@@ -379,7 +379,7 @@ export function createStore({
     get isAndroid() { return isNative && platform === "android"; },
     checkUpdate: () => invoke("check_update"),
     openReleases: () => invoke("open_releases"),
-    downloadUpdate: version => invoke(platform === "android" ? "download_apk" : "download_update", { version }),
+    downloadUpdate: version => invoke("download_update", { version }),
     installUpdate: version => invoke("install_update", { version }),
     unlock: password => invoke("unlock_startup", { password }),
     changeLock: (enable, password) => invoke("set_startup_password", { enable, password }),

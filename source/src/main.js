@@ -25,7 +25,7 @@ const invoke = window.__TAURI__?.core?.invoke;
 const el = {
   main: document.querySelector("main"),
   ...Object.fromEntries([
-    "dateline", "settingsDate", "sidebarClock", "clock", "entrySection", "entryPanel",
+    "dateline", "settingsDate", "sidebarClock", "clock", "entrySection", "entryPanel", "entryLastRecord",
     "entryDayBar", "entryDayOptions", "entryDayMoreBtn", "entryDayMoreText", "entryDayMenu", "todayPanel", "trendSection", "trendTitle", "entryForm",
     "scales", "feedback", "todayCount", "logTable", "logHead",
     "logBody", "logEmpty", "snapshotPanel", "prevBtn", "nextBtn",

@@ -106,8 +106,8 @@ const fingerprints = checkApkSigning(certOutput, {
 if (isRelease && (fingerprints.length !== 1 || fingerprints[0] !== pins.androidCertificate)) {
   throw new Error("APK 不符合首发时登记的正式签名");
 }
-if (isRelease && badging.includes("android.permission.REQUEST_INSTALL_PACKAGES")) {
-  throw new Error("浏览器下载 APK 不应申请应用内安装权限");
+if (isRelease && !badging.includes("android.permission.REQUEST_INSTALL_PACKAGES")) {
+  throw new Error("正式包缺少应用内更新所需的 REQUEST_INSTALL_PACKAGES 权限");
 }
 
 const apkBuf = await readFile(apk);
@@ -117,8 +117,12 @@ if (isRelease) {
   if (libraries.length !== 1 || libraries[0].name !== "lib/arm64-v8a/libsaltlog_lib.so") {
     throw new Error("正式包只能包含当前的 ARM64 原生库，请检查改名前的残留库");
   }
-  // The Keystore and browser hooks are called through reflection or JNI after R8.
-  const required = new Set(["Lapp/tauri/opener/OpenerPlugin;", "Lcom/statelog/desktop/DeviceProtection;"]);
+  // The Keystore, browser, and in-app updater hooks are called through reflection or JNI after R8.
+  const required = new Set([
+    "Lapp/tauri/opener/OpenerPlugin;",
+    "Lcom/statelog/desktop/DeviceProtection;",
+    "Lcom/statelog/desktop/AppUpdater;"
+  ]);
   const localPaths = [homedir(), homedir().replaceAll("\\", "/"), ".saltlog-release"]
     .flatMap(value => [Buffer.from(value), Buffer.from(value, "utf16le")]);
   for (const item of entries) {

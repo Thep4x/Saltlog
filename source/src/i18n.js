@@ -318,11 +318,16 @@ const DICT = {
     "update.latest": "已是最新版本。",
     "update.available": "发现新版本，建议先保存并同步记录。",
     "update.download": "下载更新",
-    "update.apk": "在浏览器下载 APK",
-    "update.opened": "下载后打开 APK，确认覆盖安装。请保留现有应用。",
     "update.downloading": "正在下载并校验签名…",
     "update.verified": "签名已验证。安装会关闭并重新启动应用。",
+    "update.verifiedAndroid": "安装包与签名已验证，将直接覆盖更新并保留现有数据。",
     "update.install": "安装并重启",
+    "update.installAndroid": "安装更新",
+    "update.needPermission": "请先在系统设置中允许 Saltlog 安装未知应用，授权后返回再次点击「安装更新」。",
+    "update.installingAndroid": "已调起系统更新，请在弹出窗口确认覆盖安装；完成后会自动清理安装包。",
+    "update.cancelled": "已取消安装，可再次点击「安装更新」。",
+    "update.storage": "设备存储空间不足，请清理空间后再试。",
+    "update.packageMismatch": "当前安装包标识或签名与正式版不一致，无法直接覆盖更新，请前往 GitHub 查看。",
     "update.busy": "请等保存和同步完成后再试。",
     "update.failed": "更新失败，请重新检查或前往 GitHub 查看。",
     "update.openFailed": "无法打开浏览器。",
@@ -677,11 +682,16 @@ const DICT = {
     "update.latest": "You’re up to date.",
     "update.available": "An update is available. Save and sync your entries first.",
     "update.download": "Download update",
-    "update.apk": "Download APK in browser",
-    "update.opened": "Open the downloaded APK and confirm the update. Keep the existing app installed.",
     "update.downloading": "Downloading and verifying signature…",
     "update.verified": "Signature verified. Installation will close and restart the app.",
+    "update.verifiedAndroid": "APK and signature verified. Updating will replace this app in place and keep your data.",
     "update.install": "Install and restart",
+    "update.installAndroid": "Install update",
+    "update.needPermission": "Allow Saltlog to install unknown apps in system settings, then return and tap Install update.",
+    "update.installingAndroid": "System updater opened. Confirm the in-place update; the downloaded APK is cleaned up automatically.",
+    "update.cancelled": "Installation cancelled. Tap Install update to try again.",
+    "update.storage": "Not enough storage space to install the update.",
+    "update.packageMismatch": "This build's package ID or signature does not match the release APK. Check GitHub instead.",
     "update.busy": "Wait for saving and syncing to finish.",
     "update.failed": "Update failed. Check again or visit GitHub.",
     "update.openFailed": "Could not open your browser.",
@@ -1036,11 +1046,16 @@ const DICT = {
     "update.latest": "最新版です。",
     "update.available": "新しいバージョンがあります。先に保存と同期をお勧めします。",
     "update.download": "更新をダウンロード",
-    "update.apk": "ブラウザーで APK をダウンロード",
-    "update.opened": "ダウンロードした APK を開き、上書き更新してください。既存アプリは削除しないでください。",
     "update.downloading": "ダウンロードして署名を確認中…",
     "update.verified": "署名を確認しました。インストール時にアプリが再起動します。",
+    "update.verifiedAndroid": "APK と署名を確認しました。データを保持したまま上書き更新します。",
     "update.install": "インストールして再起動",
+    "update.installAndroid": "更新をインストール",
+    "update.needPermission": "システム設定で Saltlog に提供元不明アプリのインストールを許可し、戻ってからもう一度「更新をインストール」を押してください。",
+    "update.installingAndroid": "システムの更新画面を開きました。上書きインストールを確定してください。完了後に一時ファイルは自動削除されます。",
+    "update.cancelled": "インストールをキャンセルしました。もう一度「更新をインストール」を押して再試行できます。",
+    "update.storage": "端末の空き容量が不足しているため更新をインストールできません。",
+    "update.packageMismatch": "このビルドのアプリIDまたは署名が正式版 APK と一致しないため上書き更新できません。GitHub をご確認ください。",
     "update.busy": "保存と同期の完了後に再試行してください。",
     "update.failed": "更新できません。再確認するか GitHub をご覧ください。",
     "update.openFailed": "ブラウザーを開けません。",
@@ -1446,6 +1461,28 @@ export function fmtRecordAgo(count, unit) {
   if (count === 0) return t("stat.latestToday");
   if (currentLang === "zh") return ZH_AGE_NUMBERS[count] + ZH_AGE_UNITS[unit] + "前";
   return new Intl.RelativeTimeFormat(localeTag()).format(-count, unit);
+}
+
+export function fmtLastRecordedAt({ days, year, month, day, sameYear, time }) {
+  if (currentLang === "en") {
+    if (days === 0) return `Logged today at ${time}`;
+    if (days === 1) return `Logged yesterday at ${time}`;
+    if (days === 2) return `Logged 2 days ago at ${time}`;
+    const date = sameYear ? `${MONTHS_EN[month]} ${day}` : `${MONTHS_EN[month]} ${day}, ${year}`;
+    return `Logged ${date} at ${time}`;
+  }
+  if (currentLang === "ja") {
+    if (days === 0) return `今日 ${time} に記録`;
+    if (days === 1) return `昨日 ${time} に記録`;
+    if (days === 2) return `一昨日 ${time} に記録`;
+    const date = sameYear ? `${month + 1}月${day}日` : `${year}年${month + 1}月${day}日`;
+    return `${date} ${time} に記録`;
+  }
+  if (days === 0) return `今日记录于 ${time}`;
+  if (days === 1) return `昨日记录于 ${time}`;
+  if (days === 2) return `前日记录于 ${time}`;
+  const date = sameYear ? `${month + 1}月${day}日` : `${year}年${month + 1}月${day}日`;
+  return `${date}记录于 ${time}`;
 }
 
 export function fmtCoverage(n) {

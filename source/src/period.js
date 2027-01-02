@@ -1,5 +1,5 @@
 import { METRICS, normalizeTrendModuleOrder } from "./config.js";
-import { addDays, avgBy, dayKey, fmtNum, formatLatestRecord, formatPeriodRecordsTitle, getPeriod, periodBuckets, splitPeriodRecords } from "./date.js";
+import { addDays, avgBy, dayKey, fmtDateTime, fmtNum, formatEntryLastRecord, formatLatestRecord, formatPeriodRecordsTitle, getPeriod, periodBuckets, splitPeriodRecords } from "./date.js";
 import { currentPeriodName, fmtCount, fmtDays, fmtPickPeriodAria, fmtTotalCount, fmtVsPrev, mLabel, t } from "./i18n.js";
 import { deltaStatHtml, deltaTone, esc } from "./charts/frame.js";
 import { renderSnapshot } from "./charts/snapshot.js";
@@ -125,6 +125,7 @@ export function createPeriod({ el, state, tooltip, backstack, syncNav, renderPer
     const archiveEmpty = !recs.length;
     const sinceText = archiveEmpty ? "–" : dayKey(new Date(first));
     const latestText = formatLatestRecord(archiveEmpty ? null : latestRecordTime);
+    const entryLastText = formatEntryLastRecord(archiveEmpty ? null : latestRecordTime);
 
     let compHtml = "–";
     let compEmpty = true;
@@ -144,6 +145,12 @@ export function createPeriod({ el, state, tooltip, backstack, syncNav, renderPer
     el.statSince.classList.toggle("is-empty", archiveEmpty);
     el.statLatest.textContent = latestText;
     el.statLatest.classList.toggle("is-empty", archiveEmpty);
+    if (el.entryLastRecord) {
+      el.entryLastRecord.textContent = entryLastText;
+      el.entryLastRecord.hidden = !entryLastText;
+      if (entryLastText) el.entryLastRecord.title = fmtDateTime(latestRecordTime);
+      else el.entryLastRecord.removeAttribute("title");
+    }
     if (compEmpty) el.statComposite.textContent = "–";
     else el.statComposite.innerHTML = compHtml;
     el.statComposite.classList.toggle("is-empty", compEmpty);

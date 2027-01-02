@@ -6,7 +6,7 @@ import { createBackStack } from "../src/backstack.js";
 import { mergeStatuses, summarizeStatus } from "../src/custom-status.js";
 import { verifyFontSubset } from "../scripts/build-font.mjs";
 import { METRICS, STORAGE_KEY, normalizeEntryDayOffset } from "../src/config.js";
-import { addDays, correctedRecordTimestamp, dayKey, entryRecordTimestamp, formatLatestRecord, formatPeriodRecordCols, formatPeriodRecordsTitle, getPeriod, groupByDay, isBackfillRecord, splitPeriodRecords } from "../src/date.js";
+import { addDays, correctedRecordTimestamp, dayKey, entryRecordTimestamp, formatEntryLastRecord, formatLatestRecord, formatPeriodRecordCols, formatPeriodRecordsTitle, getPeriod, groupByDay, isBackfillRecord, splitPeriodRecords } from "../src/date.js";
 import { fmtRecordAgo, setLang } from "../src/i18n.js";
 import { formatPeriodReport } from "../src/export-text.js";
 import { createUiPreferences } from "../src/preferences.js";
@@ -32,6 +32,33 @@ test("最近记录按日历日显示当天、日、周、月或原日期", () =>
     setLang(lang);
     assert.equal(format("2024-03-24"), label);
   }
+  setLang("zh");
+});
+
+test("状态录入标题旁的上次记录时间按今日、昨日、前日、月日与跨年格式化", () => {
+  const today = new Date("2025-01-01T15:30:00");
+  const fmt = dt => formatEntryLastRecord(dt && +new Date(dt), today);
+  setLang("zh");
+  assert.equal(fmt(null), "");
+  assert.equal(fmt("2025-01-01T09:05:00"), "今日记录于 09:05");
+  assert.equal(fmt("2024-12-31T21:40:00"), "昨日记录于 21:40");
+  assert.equal(fmt("2024-12-30T08:15:00"), "前日记录于 08:15");
+  assert.equal(fmt("2024-12-29T18:00:00"), "2024年12月29日记录于 18:00");
+  assert.equal(formatEntryLastRecord(+new Date("2025-03-05T07:08:00"), new Date("2025-03-10T12:00:00")), "3月5日记录于 07:08");
+
+  setLang("en");
+  assert.equal(fmt("2025-01-01T09:05:00"), "Logged today at 09:05");
+  assert.equal(fmt("2024-12-31T21:40:00"), "Logged yesterday at 21:40");
+  assert.equal(fmt("2024-12-30T08:15:00"), "Logged 2 days ago at 08:15");
+  assert.equal(fmt("2024-12-29T18:00:00"), "Logged Dec 29, 2024 at 18:00");
+  assert.equal(formatEntryLastRecord(+new Date("2025-03-05T07:08:00"), new Date("2025-03-10T12:00:00")), "Logged Mar 5 at 07:08");
+
+  setLang("ja");
+  assert.equal(fmt("2025-01-01T09:05:00"), "今日 09:05 に記録");
+  assert.equal(fmt("2024-12-31T21:40:00"), "昨日 21:40 に記録");
+  assert.equal(fmt("2024-12-30T08:15:00"), "一昨日 08:15 に記録");
+  assert.equal(fmt("2024-12-29T18:00:00"), "2024年12月29日 18:00 に記録");
+  assert.equal(formatEntryLastRecord(+new Date("2025-03-05T07:08:00"), new Date("2025-03-10T12:00:00")), "3月5日 07:08 に記録");
   setLang("zh");
 });
 const record = (id, score = 3, ts = 12345) => ({

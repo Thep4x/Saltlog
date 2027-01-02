@@ -466,18 +466,23 @@ pub fn run() {
             .build(),
     );
     #[cfg(windows)]
-    let builder = builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(updates::Pending::default());
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(any(windows, target_os = "android"))]
+    let builder = builder.manage(updates::Pending::default());
     #[cfg(target_os = "android")]
     let builder = builder
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            updates::cleanup_stale_files(app.handle().clone());
+            Ok(())
+        });
     #[cfg(not(target_os = "android"))]
     let builder = builder
         .manage(desktop_window::LastWindowSize::default())
         .setup(move |app| {
             desktop_window::restore_and_show(app.handle(), show_main_window)?;
+            updates::cleanup_stale_files(app.handle().clone());
             Ok(())
         })
         .on_window_event(desktop_window::track);
@@ -486,12 +491,10 @@ pub fn run() {
             load_records,
             updates::check_update,
             updates::open_releases,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "android"))]
             updates::download_update,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "android"))]
             updates::install_update,
-            #[cfg(target_os = "android")]
-            updates::download_apk,
             local_preferences::load_ui_preferences,
             local_preferences::save_ui_preferences,
             #[cfg(desktop)]

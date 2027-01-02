@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -74,6 +75,7 @@ class MainActivity : TauriActivity() {
     syncApplicationNightMode(themePreference())
     enableEdgeToEdge(androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
+    AppUpdater.attachActivity(this)
     if (Build.VERSION.SDK_INT >= 33) {
       setRecentsScreenshotEnabled(false)
     } else {
@@ -165,6 +167,32 @@ class MainActivity : TauriActivity() {
       } catch (_: InterruptedException) {
         false
       }
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    AppUpdater.attachActivity(this)
+  }
+
+  override fun onDestroy() {
+    AppUpdater.detachActivity(this)
+    super.onDestroy()
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    AppUpdater.handleInstallIntent(this, intent)
+  }
+
+  fun notifyUpdateStatus(status: String) {
+    if (status !in setOf("cancelled", "storage", "conflict", "failed")) return
+    runOnUiThread {
+      currentWebView?.evaluateJavascript(
+        "window.dispatchEvent(new CustomEvent('saltlog-android-update',{detail:'$status'}));",
+        null
+      )
     }
   }
 
